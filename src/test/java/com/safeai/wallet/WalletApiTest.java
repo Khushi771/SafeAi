@@ -17,10 +17,13 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.dao.DataAccessException;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class WalletApiTest {
     @TempDir Path directory;
@@ -48,6 +51,23 @@ class WalletApiTest {
     @AfterEach
     void stopServer() {
         if (app != null) app.close();
+    }
+
+    @Test
+    void auditTracksOnlyCommittedMovements() throws Exception {
+        deposit(1000, "initial");
+        var paid = transfer(300, "payment");
+        assertEquals(200, paid.statusCode());
+        assertReplay(paid, transfer(300, "payment"));
+        assertEquals(409, transfer(900, "refused").statusCode());
+        var db = app.getBean(JdbcTemplate.class);
+        assertEquals(List.of(1000L, -300L, 300L), db.queryForList(
+                "SELECT delta_paise FROM wallet_audit ORDER BY entry_id", Long.class));
+        assertEquals(List.of(sender, recipient), db.queryForList(
+                "SELECT account_id FROM wallet_audit WHERE request_key = 'payment' ORDER BY entry_id", Long.class));
+        assertThrows(DataAccessException.class, () -> db.update("UPDATE wallet_audit SET delta_paise = 1"));
+        assertThrows(DataAccessException.class, () -> db.update("DELETE FROM wallet_audit"));
+        assertBalances(700, 300);
     }
 
     @Test

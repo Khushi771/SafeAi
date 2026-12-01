@@ -44,6 +44,7 @@ class WalletService {
             ObjectNode check = checkCredit(id, amount);
             if (check != null) return check;
             credit(id, amount);
+            recordMovement(key, "deposit", id, amount);
             return outcome(200, "Deposit completed");
         });
     }
@@ -64,6 +65,8 @@ class WalletService {
                 return outcome(409, "Insufficient funds");
             }
             credit(to, amount);
+            recordMovement(key, "transfer", from, -amount);
+            recordMovement(key, "transfer", to, amount);
             return outcome(200, "Transfer completed");
         });
     }
@@ -83,6 +86,13 @@ class WalletService {
 
     private void credit(long id, long amount) {
         db.update("UPDATE accounts SET balance_paise = balance_paise + ? WHERE id = ?", amount, id);
+    }
+
+    private void recordMovement(String key, String operation, long accountId, long delta) {
+        db.update("""
+                INSERT INTO wallet_audit (request_key, operation, account_id, delta_paise)
+                VALUES (?, ?, ?, ?)
+                """, key, operation, accountId, delta);
     }
 
     private ObjectNode applyOnce(String key, String fingerprint, Supplier<ObjectNode> operation) {
