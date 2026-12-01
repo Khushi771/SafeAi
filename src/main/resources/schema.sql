@@ -25,6 +25,10 @@ CREATE TABLE IF NOT EXISTS wallet_audit (
 ) STRICT;
 @@
 
+CREATE INDEX IF NOT EXISTS wallet_audit_account_history
+ON wallet_audit (account_id, entry_id);
+@@
+
 -- Preserve the starting point for accounts funded before auditing was added.
 INSERT INTO wallet_audit (account_id, operation, delta_paise)
 SELECT id, 'opening', balance_paise FROM accounts
