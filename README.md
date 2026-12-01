@@ -19,3 +19,6 @@ Send JSON with `Content-Type: application/json`. Deposits and transfers require 
 nonblank `Idempotency-Key` header. Generate one key per operation and reuse it for
 retries. A matching retry returns the original outcome, including an insufficient-funds
 refusal. Reusing the key for a different operation returns HTTP 409.
+
+Run the HTTP integration tests with `./mvnw test`. Each test starts the API on
+a local ephemeral port using its own temporary SQLite database.
