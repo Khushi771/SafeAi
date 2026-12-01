@@ -51,6 +51,9 @@ class WalletService {
     @Transactional
     public ObjectNode transfer(String key, long from, long to, long amount) {
         return applyOnce(key, "transfer/" + from + "/" + to + "/" + amount, () -> {
+            if (findBalance(from).isEmpty()) {
+                return missingAccount();
+            }
             ObjectNode check = checkCredit(to, amount);
             if (check != null) return check;
             int debited = db.update("""
@@ -58,7 +61,7 @@ class WalletService {
                     WHERE id = ? AND balance_paise >= ?
                     """, amount, from, amount);
             if (debited == 0) {
-                return findBalance(from).isEmpty() ? missingAccount() : outcome(409, "Insufficient funds");
+                return outcome(409, "Insufficient funds");
             }
             credit(to, amount);
             return outcome(200, "Transfer completed");
